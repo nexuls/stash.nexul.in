@@ -28,6 +28,7 @@ import {
   getRelatedEntries,
 } from "@/lib/content/discovery";
 import { MDXRenderer } from "@/lib/mdx/renderer";
+import { entryOgImage } from "@/lib/og/image-url";
 import { siteConfig } from "@/lib/site-config";
 import { formatFileSize } from "@/lib/utils";
 
@@ -64,6 +65,7 @@ export async function generateMetadata({
   }
 
   const canonicalUrl = `${siteConfig.url}${entry.permalink}`;
+  const image = entryOgImage(entry.permalink, entry.title);
 
   return {
     title: entry.title,
@@ -82,11 +84,13 @@ export async function generateMetadata({
       modifiedTime: entry.updated || entry.date,
       authors: [siteConfig.author.name],
       tags: entry.tags,
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title: entry.title,
       description: entry.description,
+      images: [image],
     },
   };
 }

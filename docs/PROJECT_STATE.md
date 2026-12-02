@@ -232,6 +232,13 @@ Recorded in [ADR-0008](architecture/decisions/0008-ordered-directory-prefixes.md
 - First use: `typescript/patterns/one-of`, a condensed note on making union members mutually exclusive, with the implementation in the entry's own `one-of.ts`. Documented in `docs/development/content-authoring.md` and demonstrated at `authoring/components/type-matrix`.
 - Verification: `bun run lint`, `bun x tsc --noEmit` and `bun test` are clean (48 MDX tests, four of them new). `bun run validate:content` reports no error for either new entry; the 10 broken-internal-link errors it already had are unchanged.
 
+### 14. Share images per page (Completed)
+
+- Every entry and category page has its own 1200×630 Open Graph and Twitter image, generated with `ImageResponse` from `next/og`. The root keeps its static `app/opengraph-image.png`.
+- The `opengraph-image` file convention cannot sit below `/stash/[...slug]` (Turbopack: a catch-all must be the last segment), so the image is a route handler at `app/og/[...slug]/route.tsx`, served at `/og/<path>`, fully prerendered with `generateStaticParams`, `dynamic = "force-static"` and `dynamicParams = false`. The page links it from `generateMetadata` through `entryOgImage` (`lib/og/image-url.ts`), which builds the path from the permalink so a category index answers at its category.
+- The card (`lib/og/entry-card.tsx`) matches the light theme: paper background, the dashed guides of the landing page, the mark and category trail, the title in Exo 2 (stepping down in size with length, clamped to three lines), the description clamped to two, and a JetBrains Mono line with reading time, date and up to three tags. Category pages show their note count instead. Satori reads TTF/OTF only, so Exo 2 is vendored as TTF in `public/assets/fonts/Exo2/` beside JetBrains Mono (`lib/og/fonts.ts`).
+- Verification: `bun run check`, `bun run test` and `bun run build` are clean; the build prerenders a PNG for every slug, and the page head carries `og:image` and `twitter:image` with type, size and alt.
+
 ## Confirmed architecture
 
 - Stash is a personal engineering archive, not a project portfolio.
