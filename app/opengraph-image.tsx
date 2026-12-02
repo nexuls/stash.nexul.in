@@ -1,14 +1,15 @@
 /**
  * Open Graph image for the landing page (/).
  *
- * The same card as every entry and category page (`lib/og/entry-card.tsx`),
- * carrying the archive's own heading and its size, so a shared link to the
- * site reads as the front of the archive rather than a bare logo.
+ * The front of the archive (`lib/og/site-card.tsx`): the same frame as the
+ * entry and category cards, led by the brand rather than a title, so a link
+ * to the site is told apart from a note. Only the note count and the
+ * last-updated date come from the content, since platforms cache the image.
  */
 
 import { buildArchiveIndex } from "@/lib/content/archive-index";
 import { getAllEntries, getCategoryIndexes } from "@/lib/content/discovery";
-import { renderEntryCard } from "@/lib/og/entry-card";
+import { renderSiteCard } from "@/lib/og/site-card";
 import { OG_SIZE } from "@/lib/og/size";
 import { siteConfig } from "@/lib/site-config";
 
@@ -22,17 +23,11 @@ export default async function Image() {
     getCategoryIndexes(),
   ]);
   const index = buildArchiveIndex(entries, categoryIndexes);
-  const domains = index.domains.length;
 
-  return renderEntryCard({
-    // Matches the landing page's heading and lede.
-    title: "An archive of reusable engineering work.",
-    description:
-      "Problems solved once and written down, kept as plain files so the work stays findable long after it was written.",
-    trail: [],
+  return renderSiteCard({
+    tagline: "A personal archive of reusable engineering work.",
     meta: [
       `${index.noteCount} notes`,
-      `${domains} ${domains === 1 ? "category" : "categories"}`,
       ...(index.lastUpdated ? [`updated ${index.lastUpdated}`] : []),
     ],
   });

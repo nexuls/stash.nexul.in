@@ -11,27 +11,11 @@
  * rather than a measured fit, so long titles step down in size first.
  */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { loadOgFonts } from "@/lib/og/fonts";
 import { OG_SIZE } from "@/lib/og/size";
+import { color, GUIDE_X, markSrc } from "@/lib/og/theme";
 import { siteConfig } from "@/lib/site-config";
-
-/** Light-theme tokens from globals.css, resolved to sRGB for Satori. */
-const color = {
-  paper: "#FBF8EE",
-  ink: "#14100B",
-  muted: "#7A7262",
-  rule: "#DED7C3",
-  teal: "#00786F",
-  tealSoft: "#96CAC3",
-};
-
-const markSrc = readFile(
-  join(process.cwd(), "public/assets/brand/stash-mark-light.svg"),
-  "base64",
-).then((data) => `data:image/svg+xml;base64,${data}`);
 
 /** The three folders of the mark, as paths in its 154×116 viewBox. */
 const FOLDERS = [
@@ -46,8 +30,6 @@ const outlineMark = `data:image/svg+xml;base64,${Buffer.from(
       `<path d="${d}" fill="${color.paper}" stroke="${color.tealSoft}" stroke-width="1.1" stroke-opacity="${0.45 + i * 0.25}"/>`,
   ).join("")}</svg>`,
 ).toString("base64")}`;
-
-const GUIDE_X = 72;
 
 export interface EntryCardProps {
   title: string;

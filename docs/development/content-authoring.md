@@ -112,6 +112,8 @@ order: 1
 | `category` | `string` | Optional | Explicit category override if different from primary parent directory. |
 | `order` | `number` | Optional | Sort position among siblings, for an entry whose directory carries no `01 - ` prefix. The directory prefix wins when both are present. |
 
+`title`, `description`, `tags` and `updated`/`date` also make up the entry's generated share image, where the description is cut at about 110 characters. See [Share images](share-images.md).
+
 ## Code blocks and presentation
 
 Fenced code blocks are powered by `rehype-pretty-code` with dual light/dark themes (`github-light` and `github-dark`), language badges, and one-click copy buttons.

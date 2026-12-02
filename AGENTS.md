@@ -72,4 +72,5 @@ bun run build
 - [Architecture decisions](docs/architecture/decisions/)
 - [Development and authoring guides](docs/development/)
 - [Managing content from the terminal](docs/development/content-scripts.md)
+- [Share images (Open Graph)](docs/development/share-images.md)
 - [Deployment notes](docs/operations/deployment.md)

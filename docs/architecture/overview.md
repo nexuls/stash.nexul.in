@@ -29,3 +29,4 @@ When implementation begins, site name, canonical URL, description, and author sh
 - [Content-system target](content-system.md)
 - [Search target](search.md)
 - [Filesystem content ADR](decisions/0001-filesystem-content-source.md)
+- [Generated share images ADR](decisions/0009-generated-share-images.md)
