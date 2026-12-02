@@ -1,32 +1,283 @@
 ---
 title: Sticky Columns
-description: Side-by-side columns that scroll together, where a tall sidebar travels with the page and pins at whichever edge you are heading towards.
+description: Side-by-side columns that scroll together, where a sidebar taller than the screen travels with the page and pins at whichever edge you are heading towards.
 date: 2026-12-02
 tags:
   - layouts
   - sticky
+  - scrolling
   - performance
 ---
 
 # Sticky Columns
 
-<Callout type="note" title="Draft">
-  Placeholder text for testing the component. The real write-up comes later.
-</Callout>
+A feed beside a sidebar is the common case: posts on one side, a profile, a
+table of contents or a stack of cards on the other. Pinning the sidebar with
+`position: sticky` is fine while it fits on screen. Once it is taller than
+the viewport, plain sticky can only pin one edge, and whichever edge it picks,
+part of the sidebar is out of reach until the feed runs out.
 
-Scroll the preview. The left column is taller than the frame: it scrolls
-with the feed until its bottom shows, pins, and on the way back up it moves
-again until its top shows. The right column fits, so it is plain sticky.
-Tick "Show spacers" to see the offset the script calibrates on each change
-of direction.
+These columns travel with the page instead. Scrolling down, a tall column
+moves with the feed until its bottom shows, then pins. Turn around and it
+moves again from where it is until its top shows, then pins there. A column
+that fits is pinned to the top like any sticky element.
+
+Scroll the preview and watch the counters in the corner: hundreds of scroll
+events, and a calibration only when you change direction. Switch on
+"Spacers" to see what each calibration adjusts.
 
 <ComponentPreview demo="Preview" files="sticky-columns.tsx" height={560} resizable fps />
 
-<FileDownloads files="sticky-columns.tsx" description="The component." />
+<FileDownloads
+  files="sticky-columns.tsx"
+  description="The component. It needs React 19, Tailwind and a cn() helper."
+/>
 
-## Plain sticky
+## What plain sticky gets wrong
 
-The same page with `position: sticky; top` on each column. Once the sidebar
-pins, its bottom cannot be reached until the feed runs out.
+Sticky has one `top` and one `bottom`, and a column taller than the viewport
+can only honour one of them.
+
+- `top: 0` pins the column's top edge. Everything below the fold of the
+  sidebar stays below the fold until the feed ends and the column is released.
+- A negative `top`, the viewport height minus the column's, pins the bottom
+  edge instead. Scrolling down now works, but on the way back up the column
+  stays pinned by its bottom and its top only comes back at the top of the
+  page.
+
+Here is the first one. Try to reach the end of the sidebar.
 
 <ComponentPreview demo="Naive" height={560} resizable />
+
+The behaviour you want depends on which way the reader is going, and CSS has
+no memory of where an element was when the direction changed. That one fact
+is what the script supplies.
+
+## Two pins and a spacer
+
+Every column holds two boxes: an empty spacer, and the sticky box with the
+content in it. Let **V** be the height of the scroll container, **H** the
+content's height, and **t** and **b** the insets to keep clear above and
+below.
+
+- **Heading down**, the content gets `top: V − H − b`. That is negative, which
+  sticky allows. The content moves up with the page until its bottom edge
+  reaches the bottom inset, then holds.
+- **Heading up**, it gets `bottom: V − H − t` instead, also negative. The
+  content moves down with the page until its top edge reaches the top inset,
+  then holds.
+- **When the direction flips**, the script measures how far the content
+  currently sits below the top of its column and makes that the spacer's
+  height. With the spacer in place, the content's position in flow is exactly
+  where it already appears on screen. Swapping `top` for `bottom` then changes
+  nothing visible, and the content carries on from there with the page.
+
+The diagram below draws the whole page at once, with the viewport sliding
+over it. Watch the hatched spacer: it changes only at the turns, and between
+them the content is moved by sticky alone. Pause it and drag the slider back
+and forth to make your own flips.
+
+<ComponentPreview demo="Mechanism" title="How a column calibrates" height={520} />
+
+If the content fits between the insets, it gets `top: t` and an empty spacer,
+which is ordinary sticky.
+
+The longest column fills its row, so it has no room to move and its spacer
+always measures zero. Every column runs the same logic, and you never have to
+say which one is the sidebar.
+
+## Why the spacer is a separate box
+
+A sticky element is kept inside its containing block, and the area it may
+move in excludes its own margins and the parent's padding. A `margin-top` on
+the content would reserve space the content can never move back into, and
+`padding-top` on the column would shrink the area it moves in. A sibling
+element above it is neither: it holds the content's resting place lower down,
+and the content is still free to slide up over it when it pins.
+
+```text noLineNumbers
+margin-top on the content     spacer as a sibling
+┌──────────────┐              ┌──────────────┐
+│ ░ margin ░░░ │ ← can't      │ ▨ spacer ▨▨▨ │ ← content may
+│ ░░░░░░░░░░░░ │   enter      │ ▨▨▨▨▨▨▨▨▨▨▨▨ │   slide over it
+├──────────────┤              ├──────────────┤
+│   content    │              │   content    │
+└──────────────┘              └──────────────┘
+```
+
+## CSS moves, JavaScript calibrates
+
+The browser moves sticky elements as part of scrolling, without running any
+script. The component keeps it that way, and the script only runs at these
+points:
+
+| When | What runs |
+| --- | --- |
+| Every scroll event | One comparison of the scroll position with the last one, to find the direction. Nothing is read from layout and nothing is written. |
+| The direction flips | Each column reads two rectangles, then each column writes three CSS variables: `--sc-offset`, `--sc-top` and `--sc-bottom`. |
+| Something resizes | The same calibration, after the scroll container, a column or its content changes size. |
+
+Reads and writes are batched across columns: every column measures first,
+then every column writes, so a flip costs at most one layout. The write
+happens inside the scroll handler rather than in a later frame, so the new
+spacer and pin are in place before the next paint. Nothing goes through React
+state, so scrolling never causes a render.
+
+The scroll listener is only attached while it can matter: while the columns
+are on screen, which an `IntersectionObserver` reports, and while at least one
+column is too tall to pin whole. A page whose columns all fit runs no script
+while scrolling at all.
+
+## Using it
+
+Wrap the columns in `StickyColumns` and size them with ordinary grid or flex
+classes. Pass the height of anything sticky above the columns, such as a
+header, as `top`.
+
+```tsx title="profile-page.tsx"
+import { StickyColumn, StickyColumns } from "@/components/ui/sticky-columns";
+
+export default function ProfilePage() {
+  return (
+    <StickyColumns
+      top={72} // 56px header plus 16px of breathing room
+      bottom={16}
+      className="grid grid-cols-1 gap-6 md:grid-cols-[18rem_minmax(0,1fr)]"
+    >
+      <StickyColumn>
+        <ProfileSidebar />
+      </StickyColumn>
+      <StickyColumn>
+        <Feed />
+      </StickyColumn>
+    </StickyColumns>
+  );
+}
+```
+
+On a narrow screen where the grid is a single column, every column is exactly
+as tall as its own content, so none has room to move. It falls back to normal
+flow without any breakpoint logic. Drag the first preview narrower to see it.
+
+<Callout type="warning" title="Keep the columns stretched">
+  A column moves within the height of its row, so the columns must stretch to
+  that height. That is the default for both grid and flex, but
+  `align-items: start`, the usual habit for a sticky sidebar, gives every
+  column only the height of its own content, and nothing moves. Leave
+  alignment alone on the container.
+</Callout>
+
+The columns pin against the nearest ancestor that clips overflow, which is
+the same box `position: sticky` uses, so they work inside a scrolling panel as
+well as on the page. The previews above run inside one. A stray
+`overflow: hidden` on a wrapper between the columns and the real scroll
+container becomes that box instead, and pinning stops working, as it does for
+any sticky element.
+
+## Structure
+
+```text noLineNumbers
+StickyColumns (div)
+ │  └─ display: flex unless your classes say otherwise
+ │
+ ├─ StickyColumn (div)
+ │   │  └─ display: flex; flex-direction: column; stretched to the row
+ │   │     sets --sc-offset, --sc-top, --sc-bottom
+ │   │
+ │   ├─ Spacer (div, aria-hidden)
+ │   │     height: var(--sc-offset)
+ │   │
+ │   └─ Content (div)
+ │       │  └─ position: sticky; top: var(--sc-top); bottom: var(--sc-bottom)
+ │       └─ children
+ │
+ └─ StickyColumn (div)
+     └─ ...
+```
+
+Each element carries a `data-slot` attribute (`sticky-columns`,
+`sticky-column`, `sticky-column-spacer` and `sticky-column-content`), so you
+can style one from outside. The spacer shading in the preview is done that
+way.
+
+## Edge cases
+
+- **Content that changes height**, such as an accordion opening in the
+  sidebar, is picked up by a `ResizeObserver` and recalibrated from where it
+  is. The spacer is also capped so it can never make the row taller.
+- **A page loaded part way down**, or restored by the browser, starts in the
+  downward state, and sticky places the column correctly on the first frame.
+- **Without JavaScript**, or before hydration, the CSS variables are not set,
+  `top` and `bottom` resolve to `auto`, and the columns are in normal flow.
+  Tall content is never pinned with its end cut off.
+- **Scroll anchoring** has nothing to correct, because a flip moves nothing
+  on screen.
+- **Trackpad jitter** below one pixel is ignored. A flip is invisible, so even
+  the overscroll bounce at either end of a page, which can register as a
+  change of direction, does no harm.
+
+## Props
+
+<Tabs items={["StickyColumns", "StickyColumn"]}>
+  <Tab value="StickyColumns">
+    <PropsTable
+      of="<StickyColumns />"
+      rows={[
+        {
+          name: "top",
+          type: "number",
+          default: "0",
+          description: "Space to keep clear above a pinned column, in pixels. Usually the height of a sticky header plus a gap.",
+        },
+        {
+          name: "bottom",
+          type: "number",
+          default: "0",
+          description: "Space to keep clear below a pinned column, in pixels.",
+        },
+        {
+          name: "className",
+          type: "string",
+          description: "Lays out the columns. Defaults to a flex row; pass grid classes for anything else, but keep the columns stretched.",
+        },
+        {
+          name: "...props",
+          type: "React.ComponentProps<\"div\">",
+          description: "Forwarded to the container element, including ref.",
+        },
+      ]}
+    />
+  </Tab>
+  <Tab value="StickyColumn">
+    <PropsTable
+      of="<StickyColumn />"
+      rows={[
+        {
+          name: "children",
+          type: "React.ReactNode",
+          description: "The column's content, placed in the sticky box.",
+        },
+        {
+          name: "className",
+          type: "string",
+          description: "Sizes the column within its row. Applied to the outer column element.",
+        },
+        {
+          name: "contentClassName",
+          type: "string",
+          description: "Classes for the sticky box that holds the children.",
+        },
+        {
+          name: "...props",
+          type: "React.ComponentProps<\"div\">",
+          description: "Forwarded to the column element, including ref.",
+        },
+      ]}
+    />
+  </Tab>
+</Tabs>
+
+## Related
+
+The two components share a controller through context, which is the
+[compound components](/stash/react/patterns/compound-components) pattern.

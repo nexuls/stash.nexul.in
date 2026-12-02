@@ -26,6 +26,8 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { StickyColumn, StickyColumns } from "./sticky-columns";
 
+export { Mechanism } from "./mechanism";
+
 /** App bar height and the breathing room kept around a pinned column. */
 const HEADER = 56;
 const GAP = 16;
@@ -332,28 +334,120 @@ function Contents() {
 }
 
 /**
- * A control for the demo rather than part of the page in it, so it floats
+ * Counts scroll events against calibrations, so the claim that the script
+ * only runs on a change of direction can be watched rather than taken on
+ * trust. Scrolls are caught in the capture phase from whichever element
+ * scrolls the page; a calibration is a batch of style writes on the columns,
+ * which a MutationObserver delivers once per flip. The numbers go straight
+ * into the DOM, once a frame, so the readout never renders React either.
+ */
+function useScrollStats(
+  root: React.RefObject<HTMLElement | null>,
+  events: React.RefObject<HTMLElement | null>,
+  calibrations: React.RefObject<HTMLElement | null>,
+) {
+  React.useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+
+    let scrolls = 0;
+    let writes = 0;
+    let frame = 0;
+    const format = new Intl.NumberFormat();
+
+    const flush = () => {
+      frame = 0;
+      if (events.current) events.current.textContent = format.format(scrolls);
+      if (calibrations.current) {
+        calibrations.current.textContent = format.format(writes);
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(flush);
+    };
+
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(node)) {
+        scrolls += 1;
+        schedule();
+      }
+    };
+    document.addEventListener("scroll", onScroll, {
+      capture: true,
+      passive: true,
+    });
+
+    const mutations = new MutationObserver((records) => {
+      const calibrated = records.some(
+        (record) =>
+          record.target instanceof HTMLElement &&
+          record.target.dataset.slot === "sticky-column",
+      );
+      if (calibrated) {
+        writes += 1;
+        schedule();
+      }
+    });
+    mutations.observe(node, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    });
+
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+      mutations.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [root, events, calibrations]);
+}
+
+/**
+ * Controls for the demo rather than part of the page in it, so they float
  * over the bottom corner of the frame. A zero-height sticky box at the end
  * of the page pins to the bottom edge for the whole scroll.
  */
-function SpacerToggle({
-  checked,
-  onCheckedChange,
+function DemoControls({
+  root,
+  showSpacers,
+  onShowSpacersChange,
 }: {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
+  root: React.RefObject<HTMLElement | null>;
+  showSpacers: boolean;
+  onShowSpacersChange: (checked: boolean) => void;
 }) {
+  const events = React.useRef<HTMLSpanElement>(null);
+  const calibrations = React.useRef<HTMLSpanElement>(null);
+  useScrollStats(root, events, calibrations);
+
   return (
     <div className="pointer-events-none sticky bottom-4 z-20 h-0">
-      <div className="absolute right-4 bottom-0">
-        <Label className="pointer-events-auto flex cursor-pointer items-center gap-2.5 rounded-full border bg-background/90 py-2 pr-4 pl-2.5 text-xs font-medium shadow-md backdrop-blur">
-          <Switch
-            size="sm"
-            checked={checked}
-            onCheckedChange={onCheckedChange}
-          />
-          Show spacers
-        </Label>
+      <div className="absolute right-4 bottom-0 left-4 flex justify-end">
+        <div className="pointer-events-auto flex items-center gap-3 rounded-full border bg-background/90 py-1.5 pr-4 pl-4 text-xs shadow-md backdrop-blur">
+          <dl className="flex items-center gap-3 tabular-nums">
+            <div className="flex gap-1.5">
+              <dt className="text-muted-foreground">Scroll events</dt>
+              <dd ref={events} className="font-medium">
+                0
+              </dd>
+            </div>
+            <div className="flex gap-1.5">
+              <dt className="text-muted-foreground">Calibrations</dt>
+              <dd ref={calibrations} className="font-medium">
+                0
+              </dd>
+            </div>
+          </dl>
+          <span className="h-4 w-px bg-border" aria-hidden />
+          <Label className="flex cursor-pointer items-center gap-2 font-medium">
+            <Switch
+              size="sm"
+              checked={showSpacers}
+              onCheckedChange={onShowSpacersChange}
+            />
+            Spacers
+          </Label>
+        </div>
       </div>
     </div>
   );
@@ -365,14 +459,15 @@ function Shell({
   children,
 }: {
   title: string;
-  /** Offer to shade the spacers; meaningless without any. */
+  /** Show the demo controls; meaningless without sticky columns. */
   toggle?: boolean;
   children: (showSpacers: boolean) => React.ReactNode;
 }) {
   const [showSpacers, setShowSpacers] = React.useState(false);
+  const root = React.useRef<HTMLDivElement>(null);
 
   return (
-    <div className="@container min-h-full bg-muted/40">
+    <div ref={root} className="@container min-h-full bg-muted/40">
       <AppBar title={title} />
 
       <div className={cn(page, "pt-4 @2xl:pt-6")}>
@@ -393,7 +488,11 @@ function Shell({
       </footer>
 
       {toggle && (
-        <SpacerToggle checked={showSpacers} onCheckedChange={setShowSpacers} />
+        <DemoControls
+          root={root}
+          showSpacers={showSpacers}
+          onShowSpacersChange={setShowSpacers}
+        />
       )}
     </div>
   );
