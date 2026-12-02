@@ -1,0 +1,32 @@
+---
+title: Sticky Columns
+description: Side-by-side columns that scroll together, where a tall sidebar travels with the page and pins at whichever edge you are heading towards.
+date: 2026-12-02
+tags:
+  - layouts
+  - sticky
+  - performance
+---
+
+# Sticky Columns
+
+<Callout type="note" title="Draft">
+  Placeholder text for testing the component. The real write-up comes later.
+</Callout>
+
+Scroll the preview. The left column is taller than the frame: it scrolls
+with the feed until its bottom shows, pins, and on the way back up it moves
+again until its top shows. The right column fits, so it is plain sticky.
+Tick "Show spacers" to see the offset the script calibrates on each change
+of direction.
+
+<ComponentPreview demo="Preview" files="sticky-columns.tsx" height={520} />
+
+<FileDownloads files="sticky-columns.tsx" description="The component." />
+
+## Plain sticky
+
+The same page with `position: sticky; top` on each column. Once the sidebar
+pins, its bottom cannot be reached until the feed runs out.
+
+<ComponentPreview demo="Naive" height={520} />
