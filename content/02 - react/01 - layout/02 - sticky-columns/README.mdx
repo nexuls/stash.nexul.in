@@ -96,13 +96,19 @@ element above it is neither: it holds the content's resting place lower down,
 and the content is still free to slide up over it when it pins.
 
 ```text noLineNumbers
-margin-top on the content     spacer as a sibling
-┌──────────────┐              ┌──────────────┐
-│ ░ margin ░░░ │ ← can't      │ ▨ spacer ▨▨▨ │ ← content may
-│ ░░░░░░░░░░░░ │   enter      │ ▨▨▨▨▨▨▨▨▨▨▨▨ │   slide over it
-├──────────────┤              ├──────────────┤
-│   content    │              │   content    │
-└──────────────┘              └──────────────┘
+margin-top on the content
+┌────────────┐
+│   margin   │ ← content can't enter
+├────────────┤
+│  content   │
+└────────────┘
+
+spacer as a sibling
+┌────────────┐
+│   spacer   │ ← content can enter
+├────────────┤
+│  content   │
+└────────────┘
 ```
 
 ## CSS moves, JavaScript calibrates
